@@ -4,7 +4,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.db import get_db
 from app.models.user import User, UserRole
 from app.auth.deps import get_current_user, require_role
-from app.schemas.user import UserResponse, UserRoleUpdate, UserListResponse
+from app.schemas.user import UserResponse, UserRoleUpdate, UserActiveUpdate, UserListResponse
 
 router = APIRouter()
 
@@ -75,4 +75,22 @@ async def update_user_role(
     if user.id == admin.id:
         raise HTTPException(status_code=400, detail="Cannot change your own role")
     user.role = body.role
+    return user
+
+
+@router.patch("/{user_id}/active", response_model=UserResponse)
+async def update_user_active(
+    user_id: int,
+    body: UserActiveUpdate,
+    db: AsyncSession = Depends(get_db),
+    admin: User = Depends(require_role(UserRole.admin)),
+):
+    """Admin-only: enable or disable a user account."""
+    result = await db.execute(select(User).where(User.id == user_id))
+    user = result.scalar_one_or_none()
+    if not user:
+        raise HTTPException(status_code=404, detail="User not found")
+    if user.id == admin.id:
+        raise HTTPException(status_code=400, detail="Cannot disable your own account")
+    user.is_active = body.is_active
     return user

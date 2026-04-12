@@ -22,6 +22,11 @@
           <option value="dr">Division Rep</option>
           <option value="default">Default</option>
         </select>
+        <select v-model.number="pageSize" class="input page-size-select" @change="onPageSizeChange">
+          <option :value="20">20 / page</option>
+          <option :value="50">50 / page</option>
+          <option :value="100">100 / page</option>
+        </select>
       </div>
 
       <!-- Users Table -->
@@ -39,11 +44,12 @@
               <th>Email</th>
               <th>Role</th>
               <th>Joined</th>
+              <th>Status</th>
               <th>Actions</th>
             </tr>
           </thead>
           <tbody>
-            <tr v-for="user in users" :key="user.id">
+            <tr v-for="user in users" :key="user.id" :class="{ 'row-disabled': !user.is_active }">
               <td class="user-cell">
                 <img
                   v-if="user.avatar_url"
@@ -63,6 +69,16 @@
                 </span>
               </td>
               <td class="date-cell">{{ formatDate(user.created_at) }}</td>
+              <td>
+                <button
+                  class="btn btn-status"
+                  :class="user.is_active ? 'btn-active' : 'btn-disabled-user'"
+                  :disabled="user.id === authStore.user?.id"
+                  @click="toggleActive(user)"
+                >
+                  {{ user.is_active ? 'Active' : 'Disabled' }}
+                </button>
+              </td>
               <td>
                 <select
                   :value="user.role"
@@ -132,7 +148,7 @@ const authStore = useAuthStore()
 const users = ref([])
 const total = ref(0)
 const page = ref(1)
-const pageSize = 20
+const pageSize = ref(20)
 const loading = ref(true)
 const searchQuery = ref('')
 const roleFilter = ref('')
@@ -140,7 +156,7 @@ const pendingChange = ref(null)
 
 let searchTimeout = null
 
-const totalPages = computed(() => Math.ceil(total.value / pageSize))
+const totalPages = computed(() => Math.ceil(total.value / pageSize.value))
 
 const roleLabels = {
   admin: 'Admin',
@@ -167,7 +183,7 @@ async function loadUsers() {
   try {
     const params = new URLSearchParams()
     params.set('page', page.value)
-    params.set('page_size', pageSize)
+    params.set('page_size', pageSize.value)
     if (searchQuery.value) params.set('q', searchQuery.value)
     if (roleFilter.value) params.set('role', roleFilter.value)
 
@@ -192,6 +208,21 @@ function debouncedSearch() {
 function goToPage(p) {
   page.value = p
   loadUsers()
+}
+
+function onPageSizeChange() {
+  page.value = 1
+  loadUsers()
+}
+
+async function toggleActive(user) {
+  if (user.id === authStore.user?.id) return
+  try {
+    await api.patch(`/users/${user.id}/active`, { is_active: !user.is_active })
+    user.is_active = !user.is_active
+  } catch (err) {
+    alert(`Failed to update status: ${err.message}`)
+  }
 }
 
 function changeRole(user, newRole) {
@@ -246,6 +277,10 @@ onMounted(loadUsers)
 
 .role-select {
   width: 180px;
+}
+
+.page-size-select {
+  width: 120px;
 }
 
 .table-wrapper {
@@ -339,6 +374,29 @@ onMounted(loadUsers)
 .badge-default {
   background: var(--gray-100);
   color: var(--gray-600);
+}
+
+.row-disabled {
+  opacity: 0.5;
+}
+
+.btn-status {
+  padding: 0.25rem 0.75rem;
+  font-size: 0.75rem;
+  font-weight: 500;
+  border-radius: 9999px;
+  border: none;
+  cursor: pointer;
+}
+
+.btn-active {
+  background: #dcfce7;
+  color: #166534;
+}
+
+.btn-disabled-user {
+  background: #fee2e2;
+  color: #991b1b;
 }
 
 .pagination {

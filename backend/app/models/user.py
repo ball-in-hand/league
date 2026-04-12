@@ -19,6 +19,7 @@ class User(Base, TimestampMixin):
     name: Mapped[str] = mapped_column(String(255))
     avatar_url: Mapped[str | None] = mapped_column(String(500))
     role: Mapped[UserRole] = mapped_column(Enum(UserRole), default=UserRole.default)
+    is_active: Mapped[bool] = mapped_column(default=True)
 
     oauth_accounts: Mapped[list["OAuthAccount"]] = relationship(back_populates="user", cascade="all, delete-orphan")
 
